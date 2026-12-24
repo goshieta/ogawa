@@ -661,6 +661,30 @@ class BoardService:
             next_after_reply_id=next_after,
         )
 
+    def get_reply(self, reply_id: int) -> Reply:
+        rid = _validate_positive_int(reply_id, "reply_id")
+        try:
+            with open_connection(self.db_path) as conn:
+                row = conn.execute(
+                    """
+                    SELECT id, thread_id, author, body, created_at
+                    FROM replies
+                    WHERE id = ?
+                    """,
+                    (rid,),
+                ).fetchone()
+        except sqlite3.Error as exc:
+            raise StorageError("cannot load reply") from exc
+        if row is None:
+            raise NotFoundError(f"reply {rid} not found")
+        return Reply(
+            id=int(row["id"]),
+            thread_id=int(row["thread_id"]),
+            author=str(row["author"]),
+            body=str(row["body"]),
+            created_at=str(row["created_at"]),
+        )
+
     def search(
         self,
         query: str,

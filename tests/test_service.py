@@ -280,6 +280,23 @@ def test_reply_to_missing_thread_raises_not_found(service: BoardService) -> None
         service.get_thread(9999)
 
 
+def test_get_reply_returns_target_and_validates(service: BoardService) -> None:
+    thread = service.create_thread("topic", "body")
+    created = service.create_reply(thread.thread_id, "target body", author="A")
+    reply = service.get_reply(created.reply_id)
+    assert reply.id == created.reply_id
+    assert reply.thread_id == thread.thread_id
+    assert reply.author == "A"
+    assert reply.body == "target body"
+    assert reply.created_at == created.created_at
+
+    with pytest.raises(NotFoundError):
+        service.get_reply(9999)
+    for bad in [0, -1, True, "1"]:
+        with pytest.raises(ValidationError):
+            service.get_reply(bad)  # type: ignore[arg-type]
+
+
 def test_reply_idempotency_duplicate_and_conflict(service: BoardService) -> None:
     thread = service.create_thread("topic", "body")
     other = service.create_thread("other", "body")
