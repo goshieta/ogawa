@@ -21,10 +21,11 @@ from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
 from . import web
-from .access import AccessGate
-from .config import Config, load_config
+from .access import AccessGate, normalize_ip
+from .config import Config, IPAddress, load_config
 from .errors import ConfigError
 from .health import router as health_router
+from .limits import McpBodyLimitMiddleware
 from .mcp_server import (
     MCP_PATH,
     MCPEndpoint,
@@ -37,6 +38,15 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG_PATH = "/config/config.toml"
 DEFAULT_DB_PATH = "/data/ogawa.db"
+_WILDCARD_LISTEN_HOSTS = {"0.0.0.0", "::"}
+
+
+def _health_local_ips(config: Config) -> tuple[IPAddress, ...]:
+    listen_host = config.server.listen_host
+    if listen_host in _WILDCARD_LISTEN_HOSTS:
+        return ()
+    address = normalize_ip(listen_host)
+    return () if address is None else (address,)
 
 
 def _resolve_config(
@@ -91,8 +101,13 @@ def create_app(
     app.state.config = resolved_config
     app.state.db_path = resolved_db_path
     app.state.board_service = None
+    app.add_middleware(McpBodyLimitMiddleware)
     app.add_middleware(web.SecurityHeadersMiddleware)
-    app.add_middleware(AccessGate, config=resolved_config.access)
+    app.add_middleware(
+        AccessGate,
+        config=resolved_config.access,
+        health_local_ips=_health_local_ips(resolved_config),
+    )
     app.include_router(health_router)
     app.include_router(web.router)
     app.mount("/static", StaticFiles(directory=str(web.STATIC_DIR)), name="static")

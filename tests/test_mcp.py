@@ -23,6 +23,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from ogawa.app import create_app
 from ogawa.errors import StorageError
+from ogawa.limits import MAX_MCP_BODY_BYTES, McpBodyLimitMiddleware
 
 ISO_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$")
 TOOL_NAMES = {
@@ -593,6 +594,181 @@ def test_mcp_idempotency_errors_and_storage_failure(live_board: tuple[str, FastA
         asyncio.run(storage_error())
     finally:
         app.state.board_service = original
+
+
+def test_mcp_body_limit_rejects_oversized_content_length_and_streaming(tmp_path: Path) -> None:
+    cfg = make_config()
+    app = create_app(cfg, db_path=tmp_path / "limit.db")
+    oversized = b"{" + b" " * MAX_MCP_BODY_BYTES + b"}"
+    assert len(oversized) > MAX_MCP_BODY_BYTES
+
+    with TestClient(app, client=("127.0.0.1", 1)) as client:
+        ok = client.post(
+            "/mcp", json=INITIALIZE, headers={"Accept": "application/json"}
+        )
+        assert ok.status_code == 200
+
+        by_length = client.post(
+            "/mcp",
+            content=oversized,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        assert by_length.status_code == 413
+        assert by_length.json() == {"detail": "request body too large"}
+        assert "Traceback" not in by_length.text
+
+        def streamed_body() -> Iterator[bytes]:
+            yield b"x" * (MAX_MCP_BODY_BYTES // 2)
+            yield b"x" * (MAX_MCP_BODY_BYTES // 2 + 1)
+
+        streamed = client.post(
+            "/mcp",
+            content=streamed_body(),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        assert streamed.status_code == 413
+        assert streamed.json() == {"detail": "request body too large"}
+        assert "Traceback" not in streamed.text
+
+        still_ok = client.post(
+            "/mcp", json=INITIALIZE, headers={"Accept": "application/json"}
+        )
+        assert still_ok.status_code == 200
+
+
+def test_mcp_body_limit_fast_path_and_streamed_without_content_length() -> None:
+    inner_calls = 0
+
+    async def inner(scope, receive, send) -> None:
+        nonlocal inner_calls
+        inner_calls += 1
+
+    middleware = McpBodyLimitMiddleware(inner)
+    scope = {"type": "http", "path": "/mcp", "headers": []}
+
+    async def run_asgi(
+        headers: list[tuple[bytes, bytes]], messages: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], int]:
+        sent: list[dict[str, Any]] = []
+        receive_calls = 0
+        queue = list(messages)
+
+        async def receive() -> dict[str, Any]:
+            nonlocal receive_calls
+            receive_calls += 1
+            if queue:
+                return queue.pop(0)
+            return {"type": "http.disconnect"}
+
+        async def send(message: dict[str, Any]) -> None:
+            sent.append(message)
+
+        await middleware({**scope, "headers": headers}, receive, send)
+        return sent, receive_calls
+
+    huge_length = str(MAX_MCP_BODY_BYTES + 1).encode("ascii")
+    sent, receive_calls = asyncio.run(
+        run_asgi(
+            [(b"content-length", huge_length)],
+            [{"type": "http.request", "body": b"ignored", "more_body": False}],
+        )
+    )
+    assert sent[0]["type"] == "http.response.start"
+    assert sent[0]["status"] == 413
+    assert (b"content-type", b"application/json") in sent[0]["headers"]
+    assert receive_calls == 0
+    assert json.loads(_response_body(sent)) == {"detail": "request body too large"}
+    assert inner_calls == 0
+
+    sent, receive_calls = asyncio.run(
+        run_asgi(
+            [],
+            [
+                {
+                    "type": "http.request",
+                    "body": b"x" * (MAX_MCP_BODY_BYTES // 2),
+                    "more_body": True,
+                },
+                {
+                    "type": "http.request",
+                    "body": b"x" * (MAX_MCP_BODY_BYTES // 2 + 1),
+                    "more_body": False,
+                },
+            ],
+        )
+    )
+    assert sent[0]["status"] == 413
+    assert receive_calls == 2
+    assert json.loads(_response_body(sent)) == {"detail": "request body too large"}
+    assert inner_calls == 0
+
+
+def _response_body(messages: list[dict[str, Any]]) -> bytes:
+    return b"".join(
+        message.get("body", b"")
+        for message in messages
+        if message["type"] == "http.response.body"
+    )
+
+
+def test_mcp_body_limit_allows_exact_limit_and_replays_body() -> None:
+    received: list[bytes] = []
+
+    async def inner(scope, receive, send) -> None:
+        message = await receive()
+        received.append(message["body"])
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    middleware = McpBodyLimitMiddleware(inner)
+    body = b"a" * MAX_MCP_BODY_BYTES
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    asyncio.run(
+        middleware(
+            {"type": "http", "path": "/mcp", "headers": []},
+            receive,
+            send,
+        )
+    )
+    assert received == [body]
+    assert sent[0]["status"] == 200
+
+
+def test_mcp_body_limit_runs_after_access_gate(tmp_path: Path) -> None:
+    cfg = make_config(allow_cidrs=["192.0.2.0/24"])
+    app = create_app(cfg, db_path=tmp_path / "gated-limit.db")
+    oversized = b"x" * (MAX_MCP_BODY_BYTES + 1)
+    with TestClient(app, client=("198.51.100.50", 40000)) as denied:
+        browser = denied.get("/")
+        mcp = denied.post(
+            "/mcp",
+            content=oversized,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        browser_post = denied.post("/threads", content=oversized)
+        assert browser.status_code == 403
+        assert mcp.status_code == 403
+        assert browser_post.status_code == 403
+        assert browser.text == mcp.text == browser_post.text
+        assert "413" not in mcp.text
+        assert "192.0.2.0/24" not in mcp.text
+
+    with TestClient(app, client=("192.0.2.50", 40000)) as allowed:
+        response = allowed.post(
+            "/mcp",
+            content=oversized,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        assert response.status_code == 413
+        assert response.json() == {"detail": "request body too large"}
 
 
 def test_mcp_access_gate_host_handling_and_no_cors(tmp_path: Path) -> None:

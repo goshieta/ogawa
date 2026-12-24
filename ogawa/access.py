@@ -97,9 +97,28 @@ def resolve_client_ip(
 class AccessGate:
     """ASGI middleware enforcing the same CIDR decision for every application route."""
 
-    def __init__(self, app: ASGIApp, config: AccessConfig) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        config: AccessConfig,
+        *,
+        health_local_ips: Sequence[IPAddress | str] = (),
+    ) -> None:
         self.app = app
         self.config = config
+        local_ips: list[IPAddress] = []
+        for value in health_local_ips:
+            address = normalize_ip(value)
+            if address is not None:
+                local_ips.append(address)
+        self.health_local_ips = tuple(local_ips)
+
+    def _health_allowed(self, direct: IPAddress | None) -> bool:
+        if direct is None:
+            return False
+        if direct.is_loopback:
+            return True
+        return any(direct == local for local in self.health_local_ips)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -114,7 +133,7 @@ class AccessGate:
         path = scope.get("path", "")
 
         if path == "/healthz":
-            allowed = direct is not None and direct.is_loopback
+            allowed = self._health_allowed(direct)
             resolved = direct
         else:
             resolved = resolve_client_ip(

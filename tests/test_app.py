@@ -95,6 +95,35 @@ def test_empty_allow_list_logs_fail_closed(tmp_path: Path, caplog) -> None:
     assert any("fail-closed" in record.getMessage() for record in caplog.records)
 
 
+def test_healthz_allows_specific_listen_ip_only_from_that_local_address(
+    tmp_path: Path,
+) -> None:
+    cfg = make_config(allow_cidrs=["192.0.2.0/24"], listen="198.51.100.10:8080")
+    app = create_app(cfg, db_path=tmp_path / "specific-health.db")
+    with TestClient(app, client=("198.51.100.10", 1)) as local:
+        assert local.get("/healthz").status_code == 200
+        assert local.get("/").status_code == 403
+    with TestClient(app, client=("192.0.2.10", 1)) as allowed_client:
+        assert allowed_client.get("/").status_code == 200
+        assert allowed_client.get("/healthz").status_code == 403
+        spoofed = allowed_client.get(
+            "/healthz", headers={"X-Forwarded-For": "198.51.100.10"}
+        )
+        assert spoofed.status_code == 403
+
+
+def test_healthz_wildcard_listen_does_not_allow_remote_clients(tmp_path: Path) -> None:
+    cfg = make_config(allow_cidrs=["192.0.2.0/24"], listen="0.0.0.0:8080")
+    app = create_app(cfg, db_path=tmp_path / "wildcard-health.db")
+    with TestClient(app, client=("192.0.2.10", 1)) as remote:
+        assert remote.get("/").status_code == 200
+        assert remote.get("/healthz").status_code == 403
+        spoofed = remote.get("/healthz", headers={"X-Forwarded-For": "127.0.0.1"})
+        assert spoofed.status_code == 403
+    with TestClient(app, client=("127.0.0.1", 1)) as local:
+        assert local.get("/healthz").status_code == 200
+
+
 def test_create_app_loads_config_file_and_fails_fast(tmp_path: Path, caplog) -> None:
     with pytest.raises(ConfigError):
         create_app(config_path=tmp_path / "missing.toml", db_path=tmp_path / "ogawa.db")

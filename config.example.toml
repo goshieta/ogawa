@@ -1,5 +1,8 @@
 [server]
-# Address and port the single Uvicorn process listens on, inside the container/host network.
+# IP address and port the single Uvicorn process listens on inside the host network.
+# Use a wildcard (0.0.0.0 or [::]) or a specific local IP; hostnames are rejected.
+# The container healthcheck reads this listen address/port and probes /healthz:
+# wildcard listeners are probed via loopback and a specific IP is probed at that IP.
 listen = "0.0.0.0:8080"
 
 # Server-side display timezone for the Web UI. Stored timestamps are always UTC.

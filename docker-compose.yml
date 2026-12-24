@@ -13,12 +13,13 @@ services:
       - ./config.toml:/config/config.toml:ro
       - ogawa-data:/data
     healthcheck:
+      # Reads [server] listen from config.toml and probes /healthz accordingly.
       test:
         [
           "CMD",
           "python",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)",
+          "-m",
+          "ogawa.healthcheck",
         ]
       interval: 30s
       timeout: 5s
