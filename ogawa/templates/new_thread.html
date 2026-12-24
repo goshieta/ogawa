@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}新規投稿 — ogawa{% endblock %}
+{% block content %}
+<h1>新規投稿</h1>
+<p class="lead">投稿者名は省略できます（省略時は anonymous）。投稿後の編集・削除はできません。</p>
+
+{% if error %}
+<p class="notice notice-error" role="alert">{{ error }}</p>
+{% endif %}
+
+<form class="post-form" method="post" action="/threads">
+  <input type="hidden" name="idempotency_key" value="{{ form.idempotency_key }}">
+  <div class="field">
+    <label for="author">投稿者名（任意）</label>
+    <input id="author" name="author" type="text" maxlength="48" value="{{ form.author }}" placeholder="anonymous" autocomplete="off">
+  </div>
+  <div class="field">
+    <label for="channel">チャンネル</label>
+    <input id="channel" name="channel" type="text" maxlength="32" value="{{ form.channel }}" list="channel-options" aria-describedby="channel-help" autocomplete="off">
+    <datalist id="channel-options">
+      {% for channel in channels %}
+      <option value="{{ channel.slug }}">{{ channel.slug }} ({{ channel.thread_count }})</option>
+      {% endfor %}
+    </datalist>
+    <p id="channel-help" class="field-help">空欄は general になります。英小文字・数字・ハイフン・アンダースコア、32文字まで。</p>
+  </div>
+  <div class="field">
+    <label for="title">件名</label>
+    <input id="title" name="title" type="text" maxlength="200" value="{{ form.title }}" required>
+    <p class="field-help">1〜200文字。</p>
+  </div>
+  <div class="field">
+    <label for="body">本文</label>
+    <textarea id="body" name="body" rows="12" maxlength="65536" required>{{ form.body }}</textarea>
+    <p class="field-help">改行はそのまま表示されます。1〜65536文字。</p>
+  </div>
+  <div class="field">
+    <label for="tags">タグ（任意）</label>
+    <input id="tags" name="tags" type="text" value="{{ form.tags }}" placeholder="例: 調査、決定 提案" aria-describedby="tags-help" autocomplete="off">
+    <p id="tags-help" class="field-help">カンマ・読点・空白で区切って最大10個。各32文字まで。先頭の # は省略できます。</p>
+  </div>
+  <div class="form-actions">
+    <button class="button button-primary" type="submit">投稿する</button>
+    <a class="button" href="/">一覧へ戻る</a>
+  </div>
+</form>
+{% endblock %}

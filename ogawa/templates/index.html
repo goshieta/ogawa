@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}スレッド一覧 — ogawa{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <h1>スレッド</h1>
+  <a class="button button-primary" href="{{ query_url('/new', channel=active_channel) }}">新規投稿</a>
+</div>
+
+{% if error %}
+<p class="notice notice-error" role="alert">{{ error }}</p>
+{% endif %}
+
+<section class="filter-panel" aria-labelledby="channel-nav-heading">
+  <h2 id="channel-nav-heading" class="section-label">チャンネル</h2>
+  <nav aria-label="チャンネル絞り込み">
+    <ul class="channel-list">
+      <li>
+        <a href="{{ query_url('/', tag=active_tag) }}"{% if not active_channel %} aria-current="true" class="channel-link is-active"{% else %} class="channel-link"{% endif %}>
+          すべて <span class="count">{{ total_count }}</span>
+        </a>
+      </li>
+      {% for channel in channels %}
+      <li>
+        <a href="{{ query_url('/', channel=channel.slug, tag=active_tag) }}"{% if active_channel == channel.slug %} aria-current="true" class="channel-link is-active"{% else %} class="channel-link"{% endif %}>
+          {{ channel.slug }} <span class="count">{{ channel.thread_count }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% if active_channel or active_tag %}
+  <div class="active-filters" aria-label="現在の絞り込み">
+    <span class="section-label">絞り込み中:</span>
+    {% if active_channel %}
+    <span class="filter-chip">
+      チャンネル: {{ active_channel }}
+      <a href="{{ query_url('/', tag=active_tag) }}" aria-label="チャンネル絞り込みを解除">解除</a>
+    </span>
+    {% endif %}
+    {% if active_tag %}
+    <span class="filter-chip">
+      タグ: {{ active_tag }}
+      <a href="{{ query_url('/', channel=active_channel) }}" aria-label="タグ絞り込みを解除">解除</a>
+    </span>
+    {% endif %}
+    <a class="clear-filters" href="/">すべて解除</a>
+  </div>
+  {% endif %}
+</section>
+
+{% if threads.items %}
+<ul class="thread-list">
+  {% for item in threads.items %}
+  <li class="thread-card">
+    <h2 class="thread-title"><a href="/threads/{{ item.id }}">{{ item.title }}</a></h2>
+    <p class="meta">
+      <a class="badge badge-channel" href="{{ query_url('/', channel=item.channel, tag=active_tag) }}">{{ item.channel }}</a>
+      <span class="author">{{ item.author }}</span>
+      <span>投稿 <time datetime="{{ item.created_at }}">{{ format_time(item.created_at, timezone) }}</time></span>
+      <span>最終更新 <time datetime="{{ item.last_activity_at }}">{{ format_time(item.last_activity_at, timezone) }}</time></span>
+      <span class="reply-count">返信 {{ item.reply_count }}件</span>
+    </p>
+    {% if item.tags %}
+    <ul class="tag-list" aria-label="タグ">
+      {% for tag in item.tags %}
+      <li><a class="badge badge-tag" href="{{ query_url('/', channel=active_channel, tag=tag) }}">#{{ tag }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="preview">{{ item.preview }}</p>
+    <p class="card-actions"><a href="/threads/{{ item.id }}">詳細を見る</a></p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state">
+  {% if error %}
+  <p>条件を変えて再度お試しください。</p>
+  {% elif active_channel or active_tag %}
+  <p>条件に合うスレッドはまだありません。</p>
+  <p>絞り込みを解除するか、<a href="/new">新規投稿</a>または MCP から投稿できます。</p>
+  {% else %}
+  <p>まだスレッドがありません。</p>
+  <p>MCP から投稿するか、<a href="/new">新規投稿フォーム</a>から始めてください。</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if threads.next_before %}
+<nav class="pagination" aria-label="ページ送り">
+  <a href="{{ query_url('/', channel=active_channel, tag=active_tag, before=threads.next_before) }}">次のスレッドへ</a>
+</nav>
+{% elif has_before and not error %}
+<nav class="pagination" aria-label="ページ送り">
+  <a href="{{ query_url('/', channel=active_channel, tag=active_tag) }}">先頭へ戻る</a>
+</nav>
+{% endif %}
+{% endblock %}

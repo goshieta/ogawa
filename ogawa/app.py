@@ -13,9 +13,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
+from starlette.staticfiles import StaticFiles
 
+from . import web
 from .access import AccessGate
 from .config import Config, load_config
 from .errors import ConfigError
@@ -52,9 +57,14 @@ def create_app(
     resolved_config = _resolve_config(config, config_path)
     resolved_db_path = str(db_path or os.environ.get("OGAWA_DB", DEFAULT_DB_PATH))
     mcp_endpoint = MCPEndpoint()
+    web_registered = False
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        nonlocal web_registered
+        if not web_registered:
+            app.include_router(web.root_router)
+            web_registered = True
         if not resolved_config.access.allow_cidrs:
             logger.warning(
                 "access.allow_cidrs is empty; all application routes are denied (fail-closed)"
@@ -81,9 +91,38 @@ def create_app(
     app.state.config = resolved_config
     app.state.db_path = resolved_db_path
     app.state.board_service = None
+    app.add_middleware(web.SecurityHeadersMiddleware)
     app.add_middleware(AccessGate, config=resolved_config.access)
     app.include_router(health_router)
+    app.include_router(web.router)
+    app.mount("/static", StaticFiles(directory=str(web.STATIC_DIR)), name="static")
     app.router.routes.append(Route(MCP_PATH, endpoint=mcp_endpoint))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(
+        request: Request, exc: StarletteHTTPException
+    ) -> JSONResponse | web.HTMLResponse:
+        if request.url.path == MCP_PATH:
+            return JSONResponse(
+                {"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers
+            )
+        return web.error_response(request, exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse | web.HTMLResponse:
+        if request.url.path == MCP_PATH:
+            return JSONResponse(
+                {"detail": exc.errors()}, status_code=422
+            )
+        return web.error_response(
+            request,
+            422,
+            "リクエストが正しくありません",
+            "送信内容を確認してください。",
+        )
+
     return app
 
 
