@@ -19,13 +19,20 @@ def test_root_and_mcp_have_same_access_decision(tmp_path: Path) -> None:
     def index() -> dict[str, str]:
         return {"route": "index"}
 
-    @app.post("/mcp")
-    def mcp() -> dict[str, str]:
-        return {"route": "mcp"}
+    initialize = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "1"},
+        },
+    }
 
     with TestClient(app, client=("198.51.100.50", 40000)) as client:
         root = client.get("/")
-        mcp_resp = client.post("/mcp")
+        mcp_resp = client.post("/mcp", json=initialize)
         assert root.status_code == 403
         assert mcp_resp.status_code == 403
         assert root.text == mcp_resp.text
@@ -34,7 +41,11 @@ def test_root_and_mcp_have_same_access_decision(tmp_path: Path) -> None:
 
     with TestClient(app, client=("192.0.2.50", 40000)) as client:
         assert client.get("/").status_code == 200
-        assert client.post("/mcp").status_code == 200
+        response = client.post(
+            "/mcp", json=initialize, headers={"Accept": "application/json"}
+        )
+        assert response.status_code == 200
+        assert response.json()["result"]["serverInfo"]["name"] == "ogawa"
 
 
 def test_app_title_and_lifespan_wiring(tmp_path: Path) -> None:
