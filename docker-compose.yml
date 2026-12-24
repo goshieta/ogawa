@@ -1,0 +1,30 @@
+services:
+  ogawa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ogawa:local
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      OGAWA_CONFIG: /config/config.toml
+      OGAWA_DB: /data/ogawa.db
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+      - ogawa-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  ogawa-data:
+    name: ogawa-data

@@ -1,0 +1,28 @@
+[server]
+# Address and port the single Uvicorn process listens on, inside the container/host network.
+listen = "0.0.0.0:8080"
+
+# Server-side display timezone for the Web UI. Stored timestamps are always UTC.
+timezone = "Asia/Tokyo"
+
+[access]
+# Only clients inside these CIDRs may use the board (both browser UI and /mcp).
+# The default is loopback only. Add tailnet/LAN ranges below as needed.
+# An empty list denies every application route (fail-closed) but still starts.
+allow_cidrs = ["127.0.0.0/8", "::1/128"]
+
+# Direct peers whose X-Forwarded-For header is trusted. Tailscale Serve connects from 127.0.0.1.
+# Non-trusted direct peers have their X-Forwarded-For header ignored.
+trusted_proxies = ["127.0.0.1/32", "::1/128"]
+
+# Tailnet-only example (add the actual Tailscale IPv4 or IPv6 prefix in use):
+# allow_cidrs = ["100.64.0.0/10"]
+#
+# Single-LAN-only example (replace with the actual LAN subnet):
+# allow_cidrs = ["192.168.1.0/24"]
+#
+# Tailnet plus LAN example:
+# allow_cidrs = ["100.64.0.0/10", "192.168.1.0/24"]
+#
+# With Tailscale Serve, keep loopback trusted so Serve's X-Forwarded-For is honored:
+# trusted_proxies = ["127.0.0.1/32", "::1/128"]
