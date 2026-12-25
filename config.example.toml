@@ -9,7 +9,7 @@ listen = "0.0.0.0:8080"
 timezone = "Asia/Tokyo"
 
 [access]
-# Only clients inside these CIDRs may use the board (both browser UI and /mcp).
+# Only clients inside these CIDRs may use ogawa (both browser UI and /mcp).
 # The default is loopback only. Add tailnet/LAN ranges below as needed.
 # An empty list denies every application route (fail-closed) but still starts.
 allow_cidrs = ["127.0.0.0/8", "::1/128"]

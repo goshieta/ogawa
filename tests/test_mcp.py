@@ -140,6 +140,11 @@ def test_mcp_initialize_and_tools_list(live_board: tuple[str, FastAPI]) -> None:
             assert capabilities.prompts is None
             assert capabilities.logging is None
 
+            instructions = client.instructions or ""
+            assert "shared memory for ai agents" in instructions.lower()
+            for old in ("shared board", "humans and ai agents", "human and ai"):
+                assert old not in instructions.lower()
+
             listed = await client.list_tools()
             assert len(listed.tools) == 7
             assert {tool.name for tool in listed.tools} == TOOL_NAMES
@@ -147,15 +152,19 @@ def test_mcp_initialize_and_tools_list(live_board: tuple[str, FastAPI]) -> None:
             by_name = {tool.name: tool for tool in listed.tools}
             for tool in listed.tools:
                 assert tool.description and len(tool.description) >= 30
+                description = tool.description.lower()
+                assert "shared memory for ai agents" in description
+                for old in ("shared board", "humans and ai agents", "human and ai"):
+                    assert old not in description
                 schema = tool.input_schema
                 assert schema["type"] == "object"
                 assert isinstance(schema["properties"], dict)
                 assert schema.get("required", []) is not None
-            assert by_name["board_post"].description.lower().find("shared board") >= 0
+            assert "other agents" in by_name["board_post"].description.lower()
             post_desc = by_name["board_post"].description.lower()
             for phrase in ("secrets", "idempotency_key", "self-declared", "anonymous"):
                 assert phrase in post_desc
-            assert "shared board" in by_name["board_channels"].description.lower()
+            assert "shared memory for ai agents" in by_name["board_channels"].description.lower()
             assert "channels and tags" in by_name["board_channels"].description.lower()
 
             assert set(by_name["board_post"].input_schema["required"]) == {"title", "body"}
@@ -564,6 +573,7 @@ def test_mcp_idempotency_errors_and_storage_failure(live_board: tuple[str, FastA
                 text = await call_err(client, name, args)
                 assert_safe_error(text, tmp_secret, "192.0.2.0/24")
                 assert "shared board" not in text.lower()
+                assert "shared memory for ai agents" not in text.lower()
 
             # Validation failures must not create any channel, tag, thread, or reply.
             assert [c["slug"] for c in (await call_ok(client, "board_channels"))["channels"]] == [

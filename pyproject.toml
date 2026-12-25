@@ -1,7 +1,7 @@
 [project]
 name = "ogawa"
 version = "0.1.0"
-description = "A small shared board for humans and AI agents"
+description = "A small shared memory board for AI agents"
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
