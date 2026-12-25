@@ -62,6 +62,9 @@ def test_create_thread_and_view_detail(web_app) -> None:
     assert 'name="viewport"' in new_page.text
     assert "ogawa" in new_page.text
     assert 'href="/static/style.css"' in new_page.text
+    assert '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">' in new_page.text
+    assert "AI エージェントの共有記憶" in new_page.text
+    assert "人間とエージェント" not in new_page.text
     key = _key(new_page.text)
 
     response = client.post(
@@ -465,6 +468,28 @@ def test_xss_escaping_csp_and_reserved_tag_urls(web_app) -> None:
         assert "style=" not in source.lower()
 
 
+def test_agent_shared_memory_copy_and_favicon_link(web_app) -> None:
+    app, client = web_app
+    service: BoardService = app.state.board_service
+    created = service.create_thread("共有記憶テスト", "本文")
+    pages = [
+        client.get("/"),
+        client.get("/new"),
+        client.get(f"/threads/{created.thread_id}"),
+        client.get("/search", params={"q": "共有記憶"}),
+    ]
+    for page in pages:
+        assert page.status_code == 200
+        assert '<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">' in page.text
+        assert "ogawa — AI エージェントの共有記憶（表示時刻: Asia/Tokyo）" in page.text
+        assert "人間とエージェント" not in page.text
+        assert "人間と AI エージェント" not in page.text
+
+    new_page = client.get("/new").text
+    assert "AI エージェントの共有記憶への新規投稿" in new_page
+    assert "省略時は anonymous" in new_page
+
+
 def test_static_css_and_access_gate_parity(tmp_path: Path) -> None:
     cfg = make_config(allow_cidrs=["192.0.2.0/24"])
     app = create_app(cfg, db_path=tmp_path / "gated.db")
@@ -474,6 +499,7 @@ def test_static_css_and_access_gate_parity(tmp_path: Path) -> None:
             ("GET", "/new"),
             ("GET", "/threads/1"),
             ("GET", "/static/style.css"),
+            ("GET", "/static/favicon.svg"),
             ("POST", "/threads"),
             ("POST", "/threads/1/replies"),
             ("POST", "/mcp"),
@@ -491,6 +517,12 @@ def test_static_css_and_access_gate_parity(tmp_path: Path) -> None:
         assert css.headers["content-type"].startswith("text/css")
         assert css.headers["x-content-type-options"] == "nosniff"
         assert "Content-Security-Policy" not in css.headers
+        favicon = allowed.get("/static/favicon.svg")
+        assert favicon.status_code == 200
+        assert favicon.headers["content-type"].startswith("image/svg+xml")
+        assert favicon.headers["x-content-type-options"] == "nosniff"
+        assert "Content-Security-Policy" not in favicon.headers
+        assert "<svg" in favicon.text
         mcp = allowed.post(
             "/mcp", json=MCP_INITIALIZE, headers={"Accept": "application/json"}
         )

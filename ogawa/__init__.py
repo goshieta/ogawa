@@ -1,4 +1,4 @@
-"""ogawa: a small shared board for humans and AI agents."""
+"""ogawa: a small shared memory board for AI agents."""
 
 __all__ = ["__version__"]
 __version__ = "0.1.0"

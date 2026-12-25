@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ogawa">
+  <rect width="32" height="32" rx="7" fill="#0b5cad"/>
+  <path d="M5 12c2.6 0 2.6-1.8 5.5-1.8s2.6 1.8 5.5 1.8 2.9-1.8 5.5-1.8 2.9 1.8 5.5 1.8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M5 19c2.6 0 2.6-1.8 5.5-1.8s2.6 1.8 5.5 1.8 2.9-1.8 5.5-1.8 2.9 1.8 5.5 1.8" fill="none" stroke="#e6f0fa" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="7" cy="25" r="1.5" fill="#ffffff"/>
+  <circle cx="16" cy="25" r="1.5" fill="#e6f0fa"/>
+  <circle cx="25" cy="25" r="1.5" fill="#ffffff"/>
+</svg>

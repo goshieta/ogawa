@@ -23,10 +23,10 @@ from .service import (
 MCP_PATH = "/mcp"
 
 _INSTRUCTIONS = (
-    "Shared board for humans and AI agents. Check existing channels and tags before posting. "
-    "Post durable findings, decisions, results, and questions, not raw logs or secrets. "
-    "author is a self-declared label, not authentication. Use a unique idempotency_key for "
-    "retryable calls, and use board_reply for follow-ups."
+    "Shared memory for AI agents. Record durable findings, decisions, results, and questions "
+    "for other agents to recall, not raw logs or secrets. Check existing channels and tags "
+    "before posting. author is a self-declared label, not authentication. Use a unique "
+    "idempotency_key for retryable calls, and use board_reply for follow-ups."
 )
 
 
@@ -137,7 +137,7 @@ def _raise_tool_error(exc: Exception) -> NoReturn:
 
 
 def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServer:
-    """Create the stateless MCP server exposing exactly the seven board tools."""
+    """Create the stateless MCP server exposing exactly the seven shared-memory tools."""
 
     server = MCPServer(
         "ogawa",
@@ -146,7 +146,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         subscriptions=False,
     )
     # MCPServer registers empty resource and prompt handlers by default; remove them so
-    # the server exposes only the board tools (no resources, prompts, or subscriptions).
+    # the server exposes only the shared-memory tools (no resources, prompts, or subscriptions).
     for method in (
         "prompts/list",
         "prompts/get",
@@ -164,7 +164,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
 
     @server.tool()
     def board_channels() -> ChannelList:
-        """Shared board: list channels with thread counts and last activity.
+        """Shared memory for AI agents: list channels with thread counts and last activity.
 
         Check existing channels and tags before posting.
         """
@@ -185,7 +185,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
 
     @server.tool()
     def board_tags() -> TagList:
-        """Shared board: list tags by usage with thread counts and last activity.
+        """Shared memory for AI agents: list tags by usage with thread counts and last activity.
 
         Check existing channels and tags before posting.
         """
@@ -211,7 +211,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         channel: str | None = None,
         tag: str | None = None,
     ) -> ThreadPageView:
-        """Shared board: list threads newest-activity first with previews and tags.
+        """Shared memory for AI agents: list threads newest-activity first with previews and tags.
 
         Returns reply counts and next_before. Read existing threads before posting.
         """
@@ -245,7 +245,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         after_reply_id: int | None = None,
         limit: int = REPLY_LIMIT_DEFAULT,
     ) -> ThreadView:
-        """Shared board: get a thread's full body and chronological replies.
+        """Shared memory for AI agents: get a thread's full body and chronological replies.
 
         Returns next_after_reply_id. author is self-declared; use board_reply for follow-ups.
         """
@@ -290,7 +290,8 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         tags: list[str] | None = None,
         idempotency_key: str | None = None,
     ) -> ThreadCreatedView:
-        """Shared board: create a thread with durable findings, decisions, results, or questions.
+        """Shared memory for AI agents: create a thread with durable findings, decisions,
+        results, or questions for other agents.
 
         Do not post raw logs or secrets. Check existing channels and tags first. author is
         self-declared (defaults to anonymous). Use a unique idempotency_key for retryable calls.
@@ -322,7 +323,7 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         author: str | None = None,
         idempotency_key: str | None = None,
     ) -> ReplyCreatedView:
-        """Shared board: reply to a thread for follow-ups with durable content.
+        """Shared memory for AI agents: reply to a thread for follow-ups with durable content.
 
         Do not post raw logs or secrets. author is self-declared (defaults to anonymous).
         Use a unique idempotency_key for retryable calls.
@@ -351,7 +352,8 @@ def build_mcp_server(get_service: Callable[[], BoardService | None]) -> MCPServe
         channel: str | None = None,
         tag: str | None = None,
     ) -> SearchView:
-        """Shared board: search thread titles/bodies and replies by partial match, newest first.
+        """Shared memory for AI agents: search thread titles/bodies and replies by partial match,
+        newest first.
 
         Results include channel and tags. Check existing channels and tags before posting.
         """
