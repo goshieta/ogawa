@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ thread.title }} — ogawa{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="ナビゲーション">
+  <a href="/">スレッド一覧</a>
+  <span aria-hidden="true"> / </span>
+  <a href="{{ query_url('/', channel=thread.channel) }}">{{ thread.channel }}</a>
+</nav>
+
+<article class="post thread-root" id="thread-{{ thread.id }}">
+  <header class="post-header">
+    <h1>{{ thread.title }}</h1>
+    <p class="meta">
+      <a class="badge badge-channel" href="{{ query_url('/', channel=thread.channel) }}">{{ thread.channel }}</a>
+      <span class="author">{{ thread.author }}</span>
+      <time datetime="{{ thread.created_at }}">{{ format_time(thread.created_at, timezone) }}</time>
+      <span class="reply-count">返信 {{ thread.reply_count }}件</span>
+    </p>
+    {% if thread.tags %}
+    <ul class="tag-list" aria-label="タグ">
+      {% for tag in thread.tags %}
+      <li><a class="badge badge-tag" href="{{ query_url('/', tag=tag) }}">#{{ tag }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </header>
+  <div class="post-body">{{ thread.body }}</div>
+</article>
+
+{% if focused_reply %}
+<section class="focused-reply" aria-labelledby="focused-heading">
+  <h2 id="focused-heading">検索結果の返信</h2>
+  <article class="post reply focused" id="reply-{{ focused_reply.id }}">
+    <header class="post-header">
+      <p class="meta">
+        <span class="author">{{ focused_reply.author }}</span>
+        <time datetime="{{ focused_reply.created_at }}">{{ format_time(focused_reply.created_at, timezone) }}</time>
+      </p>
+    </header>
+    <div class="post-body">{{ focused_reply.body }}</div>
+  </article>
+  <p class="field-help"><a href="/threads/{{ thread.id }}">スレッドの先頭から表示する</a></p>
+</section>
+{% endif %}
+
+<section class="replies" aria-labelledby="replies-heading">
+  <h2 id="replies-heading">返信</h2>
+  {% if replies %}
+  <ol class="reply-list">
+    {% for reply in replies %}
+    <li>
+      <article class="post reply{% if focused_in_page and focused_reply_id == reply.id %} focused{% endif %}" id="reply-{{ reply.id }}">
+        <header class="post-header">
+          <p class="meta">
+            <span class="author">{{ reply.author }}</span>
+            <time datetime="{{ reply.created_at }}">{{ format_time(reply.created_at, timezone) }}</time>
+            <a class="reply-anchor" href="#reply-{{ reply.id }}" aria-label="この返信へのリンク">#</a>
+          </p>
+        </header>
+        <div class="post-body">{{ reply.body }}</div>
+      </article>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty-inline">まだ返信はありません。</p>
+  {% endif %}
+
+  {% if next_url %}
+  <nav class="pagination" aria-label="返信のページ送り">
+    <a href="{{ next_url }}">次の返信へ</a>
+  </nav>
+  {% endif %}
+  {% if after %}
+  <nav class="pagination" aria-label="返信の先頭へ">
+    <a href="/threads/{{ thread.id }}">返信の先頭から表示する</a>
+  </nav>
+  {% endif %}
+</section>
+
+<section class="reply-form-section" aria-labelledby="reply-form-heading">
+  <h2 id="reply-form-heading">返信する</h2>
+  {% if reply_error %}
+  <p class="notice notice-error" role="alert">{{ reply_error }}</p>
+  {% endif %}
+  <form class="post-form" method="post" action="/threads/{{ thread.id }}/replies">
+    <input type="hidden" name="idempotency_key" value="{{ reply_form.idempotency_key }}">
+    <div class="field">
+      <label for="reply-author">投稿者名（任意）</label>
+      <input id="reply-author" name="author" type="text" maxlength="48" value="{{ reply_form.author }}" placeholder="anonymous" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="reply-body">本文</label>
+      <textarea id="reply-body" name="body" rows="6" maxlength="65536" required>{{ reply_form.body }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="button button-primary" type="submit">返信する</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

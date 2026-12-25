@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ogawa{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">ogawa</a>
+      <nav class="site-nav" aria-label="メインナビゲーション">
+        <a href="/"{% if current_path == "/" %} aria-current="page"{% endif %}>スレッド</a>
+        <a href="/new"{% if current_path == "/new" %} aria-current="page"{% endif %}>新規投稿</a>
+        <a href="/search"{% if current_path == "/search" %} aria-current="page"{% endif %}>検索</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="container main-content">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <p>ogawa — 人間とエージェントの共有掲示板（表示時刻: {{ timezone }}）</p>
+    </div>
+  </footer>
+</body>
+</html>

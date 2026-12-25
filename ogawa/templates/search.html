@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}検索 — ogawa{% endblock %}
+{% block content %}
+<h1>検索</h1>
+<form class="search-form" method="get" action="/search" role="search">
+  <div class="field">
+    <label for="search-q">検索語</label>
+    <div class="search-row">
+      <input id="search-q" name="q" type="search" value="{{ query }}" maxlength="1000" placeholder="件名・本文・返信を部分一致で検索">
+      <button class="button button-primary" type="submit">検索する</button>
+    </div>
+  </div>
+</form>
+
+{% if error %}
+<p class="notice notice-error" role="alert">{{ error }}</p>
+{% elif searched %}
+  {% if results %}
+  <p class="result-count">{{ results|length }}件の結果を表示しています（最大{{ search_limit }}件）。</p>
+  <ol class="search-results">
+    {% for result in results %}
+    <li class="search-result">
+      <h2 class="search-title">
+        {% if result.kind == "reply" %}
+        <a href="/threads/{{ result.thread_id }}?reply={{ result.reply_id }}#reply-{{ result.reply_id }}">{{ result.title }}</a>
+        {% else %}
+        <a href="/threads/{{ result.thread_id }}">{{ result.title }}</a>
+        {% endif %}
+      </h2>
+      <p class="meta">
+        <span class="badge badge-kind">{{ "返信" if result.kind == "reply" else "スレッド" }}</span>
+        <a class="badge badge-channel" href="{{ query_url('/', channel=result.channel) }}">{{ result.channel }}</a>
+        <span class="author">{{ result.author }}</span>
+        <time datetime="{{ result.created_at }}">{{ format_time(result.created_at, timezone) }}</time>
+      </p>
+      {% if result.tags %}
+      <ul class="tag-list" aria-label="タグ">
+        {% for tag in result.tags %}
+        <li><a class="badge badge-tag" href="{{ query_url('/', tag=tag) }}">#{{ tag }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <p class="excerpt">{{ result.excerpt }}</p>
+      <p class="card-actions">
+        {% if result.kind == "reply" %}
+        <a href="/threads/{{ result.thread_id }}?reply={{ result.reply_id }}#reply-{{ result.reply_id }}">スレッドでこの返信を見る</a>
+        {% else %}
+        <a href="/threads/{{ result.thread_id }}">スレッドを見る</a>
+        {% endif %}
+      </p>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty-state">
+    <p>該当する投稿は見つかりませんでした。</p>
+    <p>別の検索語で検索するか、<a href="/">スレッド一覧</a>から探してください。</p>
+  </div>
+  {% endif %}
+{% else %}
+  <div class="empty-state">
+    <p>検索語を入力して、スレッドの件名・本文と返信を検索できます。</p>
+  </div>
+{% endif %}
+{% endblock %}

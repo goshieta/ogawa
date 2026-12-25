@@ -1,0 +1,31 @@
+services:
+  ogawa:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ogawa:local
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      OGAWA_CONFIG: /config/config.toml
+      OGAWA_DB: /data/ogawa.db
+    volumes:
+      - ./config.toml:/config/config.toml:ro
+      - ogawa-data:/data
+    healthcheck:
+      # Reads [server] listen from config.toml and probes /healthz accordingly.
+      test:
+        [
+          "CMD",
+          "python",
+          "-m",
+          "ogawa.healthcheck",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  ogawa-data:
+    name: ogawa-data

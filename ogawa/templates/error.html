@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} {{ title }} — ogawa{% endblock %}
+{% block content %}
+<section class="error-page" aria-labelledby="error-title">
+  <p class="error-code">{{ status_code }}</p>
+  <h1 id="error-title">{{ title }}</h1>
+  <p class="error-message">{{ message }}</p>
+  <p><a class="button" href="/">スレッド一覧へ戻る</a></p>
+</section>
+{% endblock %}
